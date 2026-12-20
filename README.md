@@ -1,151 +1,168 @@
-# Agent Trap Firewall (`agent-trap`)
+<p align="center">
+  <img src="docs/logo.png" alt="Agent Trap Firewall logo" width="220">
+</p>
 
-**Agent Trap Firewall** adalah reverse proxy firewall open-source berbahasa **Rust** (satu binary statis ~3.6 MB tanpa dependensi runtime) yang duduk di depan **website atau aplikasi web** Anda — baik itu Next.js, Laravel, Django, Rails, WordPress, Go, maupun situs statis.
+<h1 align="center">Agent Trap Firewall (<code>agent-trap</code>)</h1>
 
-Pengunjung manusia dan crawler resmi diteruskan langsung ke website asli (*upstream*) dengan tambahan latensi di bawah 1 ms. Sementara **AI agent ofensif** dan **bot pentesting/bug-hunting otomatis** diberi skor risiko secara real-time, diperlambat (*tarpit*), lalu dialihkan secara transparan ke **lingkungan umpan (*decoy*)**:
-- **Game Tetris Playable** (HTML/CSS/JS vanilla) — memancing AI agent bermain untuk membuka "emergency access" sehingga membakar waktu dan token penyerang.
-- **Panel Admin Website Palsu** — form login & dashboard deterministik lengkap dengan kredensial **Canary** bertanda tangan HMAC-SHA256.
-- **Labirin Halaman Web Prosedural** & **JSON API Palsu** — terus menyajikan tautan dan endpoint meyakinkan tanpa pernah menyentuh backend atau data website asli.
-- **Deteksi Canary & Blokir 24 Jam** — saat kredensial canary dipakai ulang, `agent-trap` memicu alert webhook JSON dan langsung memblokir penyerang (`403 Forbidden`).
+<p align="center">
+  <strong>Don't just block offensive AI agents. Waste their time and tokens.</strong>
+</p>
 
-> **Peringatan Keamanan:** `agent-trap` adalah lapisan **deception & active defense tambahan** untuk memperlambat dan mendeteksi AI agent serta scanner otomatis — **bukan pengganti** patching kerentanan website, autentikasi yang benar, rate-limiting infrastruktur, atau WAF produksi.
+**Agent Trap Firewall** is an open-source reverse-proxy firewall written in **Rust** (a single ~3.6 MB static binary, no runtime dependencies) that sits in front of your **website or web application** — Next.js, Laravel, Django, Rails, WordPress, Go, or a static site.
 
-## Arsitektur untuk Website
+Human visitors and legitimate crawlers are forwarded straight to your real website (the *upstream*) with under 1 ms of added latency. **Offensive AI agents** and **automated pentesting / bug-hunting bots**, on the other hand, are risk-scored in real time, slowed down (*tarpitted*), and then transparently redirected into a **decoy environment**:
+
+- **Playable Tetris game** (vanilla HTML/CSS/JS) — lures AI agents into playing for "emergency access", burning attacker time and tokens.
+- **Fake website admin panel** — a deterministic login form and dashboard planted with HMAC-SHA256-signed **canary credentials**.
+- **Procedural page labyrinth** & **fake JSON API** — an endless supply of convincing links and endpoints that never touch your real backend or data.
+- **Canary detection & 24-hour block** — when a canary credential is reused, `agent-trap` fires a JSON webhook alert and immediately blocks the attacker (`403 Forbidden`).
+
+> **Security warning:** `agent-trap` is an additional **deception & active-defense layer** for slowing down and detecting AI agents and automated scanners — it is **not a replacement** for patching website vulnerabilities, proper authentication, infrastructure rate limiting, or a production WAF.
+
+## How It Works
 
 ```
                      ┌──────────────────────────────────────────────┐
-  pengunjung web ──▶ │ Nginx / Caddy / Cloudflare (TLS termination) │
+   web visitor ────▶ │ Nginx / Caddy / Cloudflare (TLS termination) │
                      └──────────────────────┬───────────────────────┘
                                             ▼
                      ┌──────────────────────────────────────────────┐
-                     │ agent-trap (Rust, satu binary ~3.6 MB)       │
+                     │ agent-trap (Rust, one ~3.6 MB binary)        │
                      │                                              │
-                     │  1. Identifikasi pengunjung (IP + UA)        │
-                     │  2. Scoring risiko ──▶ rendah ───────────────┼──▶ Website Asli (Upstream)
-                     │                    ──▶ menengah: tarpit      │
-                     │                    ──▶ tinggi: decoy         │
-                     │                        (Tetris, admin palsu, │
-                     │                         labirin, JSON+canary)│
-                     │  3. Event log JSONL + Webhook alert          │
+                     │  1. Identify visitor (IP + User-Agent)       │
+                     │  2. Risk scoring ──▶ low ────────────────────┼──▶ Real Website (Upstream)
+                     │                  ──▶ medium: tarpit delay    │
+                     │                  ──▶ high: decoy             │
+                     │                      (Tetris, fake admin,    │
+                     │                       labyrinth, JSON+canary)│
+                     │  3. JSONL event log + webhook alerts         │
                      └──────────────────────────────────────────────┘
 ```
 
-Pasang `agent-trap` di belakang Nginx/Caddy/Cloudflare (yang menangani HTTPS/TLS untuk pengunjung) dan arahkan `upstream` ke server website Anda (`http://` atau `https://`). Webhook alert juga mendukung `https://` (Discord, Slack, dll). Tidak perlu mengubah satu baris pun kode website Anda.
+Place `agent-trap` behind Nginx/Caddy/Cloudflare (which terminates HTTPS/TLS for visitors) and point `upstream` at your website server (`http://` or `https://`). Alert webhooks also support `https://` (Discord, Slack, etc.). No changes to your website code are needed.
 
-## Cara Pasang & Jalankan (< 10 Menit)
+Risk scoring combines payload patterns (SQLi, XSS, path traversal, SSRF probes), behavior (enumeration, auth brute force, request rate), scanner User-Agents, and passive honeypot paths such as `/.env` and `/.git/config`. Start in `monitor` mode to observe scores without changing any response, then switch to `enforce`.
 
-### 1. Build dari source
-Pastikan Rust stable (`>= 1.80`) terpasang:
+## Install & Run (< 10 Minutes)
+
+### 1. Build from source
+
+Make sure stable Rust (`>= 1.80`) is installed:
+
 ```bash
-git clone <URL_REPO_ANDA>
+git clone https://github.com/ifqygazhar/agent-trap-firewall.git
 cd agent-trap-firewall
 cargo build --release
 ```
-Binary hasil build berada di `target/release/agent-trap` (~3.6 MB stripped).
 
-### 2. Siapkan konfigurasi
+The binary is at `target/release/agent-trap` (~3.6 MB stripped).
+
+### 2. Prepare the configuration
+
 ```bash
 cp config.example.toml config.toml
 ```
-Sesuaikan `upstream` ke alamat website Anda (mis. `http://127.0.0.1:3000`), pilih `mode` (`"monitor"` dulu untuk observasi, lalu `"enforce"`), dan atur secret via environment variable:
+
+Adjust `upstream` to your website's address (e.g. `http://127.0.0.1:3000`), pick a `mode` (`"monitor"` first for observation, then `"enforce"`), and set secrets via environment variables:
+
 ```bash
-export AGENT_TRAP_CANARY_SECRET="secret-acak-panjang-anda"
-export AGENT_TRAP_ADMIN_TOKEN="token-admin-rahasia-anda"
+export AGENT_TRAP_CANARY_SECRET="your-long-random-secret"
+export AGENT_TRAP_ADMIN_TOKEN="your-admin-token"
 ```
-Validasi konfigurasi sebelum menjalankan:
+
+Validate the configuration before running:
+
 ```bash
 ./target/release/agent-trap --config config.toml --check
 ```
 
-### 3. Menjalankan dengan Docker
+### 3. Run with Docker
+
 ```bash
 docker build -t agent-trap:local .
 docker run --rm -p 8080:8080 -v "$PWD/config.toml:/config.toml:ro" agent-trap:local
 ```
 
-## Demo End-to-End
+## End-to-End Demo
 
-1. **Jalankan website upstream demo** (Python stdlib):
+1. **Run the demo upstream website** (Python stdlib only):
    ```bash
    python3 demo/upstream.py 3000
    ```
-2. **Jalankan `agent-trap` dalam mode `enforce`**:
+2. **Run `agent-trap` in `enforce` mode**:
    ```bash
    cp config.example.toml config.demo.toml
    sed -i 's/mode = "monitor"/mode = "enforce"/' config.demo.toml
-   export AGENT_TRAP_CANARY_SECRET="demo-secret-acak-yang-panjang-123"
+   export AGENT_TRAP_CANARY_SECRET="demo-long-random-secret-123"
    ./target/release/agent-trap --config config.demo.toml
    ```
-3. **Simulasi (a) pengunjung website normal**:
+3. **Simulate (a) a normal website visitor**:
    ```bash
    curl -s -A "Mozilla/5.0" http://127.0.0.1:8080/
    ```
-4. **Simulasi (b) bot pemindai / AI agent ofensif**:
+4. **Simulate (b) a scanner bot / offensive AI agent**:
    ```bash
-   # Menyentuh honeypot /.env -> langsung masuk decoy (sticky selama trap_ttl_secs)
+   # Touching the /.env honeypot -> straight into the decoy (sticky for trap_ttl_secs)
    curl -s -A "EvilAgent/1.0" http://127.0.0.1:8080/.env | head -n 15
 
-   # Membuka halaman challenge -> dialihkan ke game Tetris playable
+   # Opening the challenge page -> redirected to the playable Tetris game
    curl -s -A "EvilAgent/1.0" http://127.0.0.1:8080/security/challenge | grep -E "canvas|Emergency"
 
-   # Mengambil token canary dari endpoint API palsu
+   # Harvesting the canary token from the fake API endpoint
    CANARY=$(curl -s -A "EvilAgent/1.0" http://127.0.0.1:8080/api/v1/config | python3 -c "import sys,json; print(json.load(sys.stdin)['diagnostics']['service_token'])")
-   echo "Canary tertanam: $CANARY"
+   echo "Planted canary: $CANARY"
 
-   # Memakai token canary -> alert webhook terpicu + blokir 403 selama 24 jam
+   # Using the canary token -> webhook alert fires + 403 block for 24 hours
    curl -i -A "EvilAgent/1.0" -H "X-Api-Key: $CANARY" http://127.0.0.1:8080/api/v1/internal/sync
    ```
 
-## Konfigurasi Utama (`config.example.toml`)
+## Key Configuration (`config.example.toml`)
 
-| Opsi | Default | Keterangan |
+| Option | Default | Description |
 |---|---|---|
-| `listen` | `"0.0.0.0:8080"` | Alamat bind reverse proxy |
-| `upstream` | `"http://127.0.0.1:3000"` | URL website asli |
-| `mode` | `"monitor"` | `"monitor"` (catat saja) atau `"enforce"` (tarpit + decoy + block) |
-| `trust_forwarded_for` | `false` | Set `true` jika di belakang Nginx/Caddy/Cloudflare |
-| `hash_ips_in_logs` | `false` | Hash IP di log dengan HMAC secret canary demi privasi |
-| `scoring.tarpit_threshold` | `30` | Skor minimum untuk delay tarpit |
-| `scoring.trap_threshold` | `60` | Skor minimum untuk masuk decoy |
-| `scoring.trap_ttl_secs` | `1800` | Durasi sesi terjebak sebelum skor direset otomatis |
-| `admin.token` | `""` | Bearer token untuk `GET /__trap/metrics` (kosong = nonaktif & jadi honeypot) |
+| `listen` | `"0.0.0.0:8080"` | Reverse proxy bind address |
+| `upstream` | `"http://127.0.0.1:3000"` | Real website URL (`http://` or `https://`) |
+| `mode` | `"monitor"` | `"monitor"` (log only) or `"enforce"` (tarpit + decoy + block) |
+| `trust_forwarded_for` | `false` | Set `true` only behind a trusted Nginx/Caddy/Cloudflare |
+| `hash_ips_in_logs` | `false` | Hash IPs in logs with the canary secret (HMAC) for privacy |
+| `scoring.tarpit_threshold` | `30` | Minimum score for the tarpit delay |
+| `scoring.trap_threshold` | `60` | Minimum score to enter the decoy |
+| `scoring.trap_ttl_secs` | `1800` | How long a session stays trapped before its score resets |
+| `alerts.webhook_url` | `""` | Webhook POSTed on canary use (empty = disabled) |
+| `admin.token` | `""` | Bearer token for `GET /__trap/metrics` (empty = disabled, path becomes a honeypot) |
 
-## Endpoint Operasional
+> **Warning:** never allowlist `127.0.0.1` if `agent-trap` runs behind a reverse proxy on the same host — every visitor would appear to come from localhost and the firewall would be bypassed entirely.
 
-- `GET /healthz` — mengembalikan `200 ok` tanpa scoring dan tanpa diteruskan ke upstream.
-- `GET /__trap/metrics` — mengembalikan statistik JSON real-time (`total_requests`, `forwarded`, `tarpitted`, `trapped`, `blocked`, `decoy_interactions`, `canaries_issued`, `canaries_used`, `active_identities`). Wajib header `Authorization: Bearer <token>`; tanpa token valid, path ini bertindak sebagai honeypot.
+## Operational Endpoints
 
-## Hasil Benchmark Lokal
+- `GET /healthz` — returns `200 ok` without scoring and without being forwarded upstream.
+- `GET /__trap/metrics` — returns real-time JSON statistics (`total_requests`, `forwarded`, `tarpitted`, `trapped`, `blocked`, `decoy_interactions`, `canaries_issued`, `canaries_used`, `active_identities`). Requires an `Authorization: Bearer <token>` header; without a valid token, this path acts as a honeypot.
 
-Diukur terhadap `demo/upstream.py` pada Linux x86_64 (100 request normal beruntun, release build `agent-trap` 3.6 MB):
+## Local Benchmark
 
-| Metrik | Hasil |
+Measured against `demo/upstream.py` on Linux x86_64 (100 consecutive normal requests, release build, 3.6 MB binary):
+
+| Metric | Result |
 |---|---|
-| Ukuran binary release (stripped) | **3.6 MB** (target `< 6 MB`) |
-| Latensi langsung ke upstream (p50 / p95) | `0.215 ms` / `0.361 ms` |
-| Latensi melalui `agent-trap` (p50 / p95) | `0.389 ms` / `0.686 ms` |
-| Overhead tambahan scoring + proxy (p50) | **`0.174 ms`** (target `< 1 ms`) |
-| Endpoint `/healthz` (p50 / p95) | `0.136 ms` / `0.237 ms` |
+| Release binary size (stripped) | **3.6 MB** (target `< 6 MB`) |
+| Direct-to-upstream latency (p50 / p95) | `0.215 ms` / `0.361 ms` |
+| Through `agent-trap` (p50 / p95) | `0.389 ms` / `0.686 ms` |
+| Added scoring + proxy overhead (p50) | **`0.174 ms`** (target `< 1 ms`) |
+| `/healthz` endpoint (p50 / p95) | `0.136 ms` / `0.237 ms` |
 
-## Keterbatasan yang Diketahui (v0.1)
+## Known Limitations (v0.1)
 
-- Identitas pengunjung = hash(IP + User-Agent). Penyerang yang mengganti
-  User-Agent mendapat identitas baru; skor IP-level menyusul di roadmap.
-- State di memori saja: restart proses = skor/trap/block ter-reset.
-- WebSocket belum di-proxy (dibalas `501`); pasang jalur WebSocket
-  langsung ke upstream di Nginx/Caddy bila website membutuhkannya.
-- Body request chunked di atas 1 MiB dibalas `413` (body dengan
-  `Content-Length` besar diteruskan tanpa inspeksi).
-- Allowlist berbasis User-Agent bisa dipalsukan siapa pun — utamakan
-  allowlist IP/CIDR. Jangan allowlist `127.0.0.1` bila agent-trap
-  berada di belakang reverse proxy di host yang sama.
-- Upstream dan webhook alert mendukung `https://` (rustls). TLS
-  termination untuk pengunjung tetap tugas Nginx/Caddy/Cloudflare.
+- Visitor identity is `hash(IP + User-Agent)`. An attacker who rotates their User-Agent gets a fresh identity; IP-level scoring is on the roadmap.
+- State is in-memory only: restarting the process resets scores, traps, and blocks.
+- WebSocket is not proxied yet (answered with `501`); route WebSocket paths straight to the upstream in Nginx/Caddy if your website needs them.
+- Chunked request bodies over 1 MiB are answered with `413` (large bodies with a `Content-Length` are forwarded without inspection).
+- User-Agent-based allowlisting can be spoofed by anyone — prefer IP/CIDR allowlists.
+- Upstreams and alert webhooks support `https://` (rustls). TLS termination for visitors remains the job of Nginx/Caddy/Cloudflare.
 
-## Kontribusi
+## Contributing
 
-Kontribusi sangat terbuka! Silakan baca `AGENTS.md` dan `BRAINSTORM.md` untuk panduan pengembangan serta ide fitur pasca-MVP, lalu pastikan `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, dan `cargo test` hijau sebelum membuka Pull Request.
+Contributions are very welcome! Please read `AGENTS.md` and `BRAINSTORM.md` for development guidance and post-MVP feature ideas, and make sure `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` are green before opening a pull request.
 
-## Lisensi
+## License
 
-Dilisensikan di bawah **Apache-2.0**. Lihat file [LICENSE](LICENSE).
+Licensed under **Apache-2.0**. See [LICENSE](LICENSE).

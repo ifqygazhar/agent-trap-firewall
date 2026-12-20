@@ -8,6 +8,10 @@
   <strong>Don't just block offensive AI agents. Waste their time and tokens.</strong>
 </p>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Humans pass through to the real website while offensive AI agents are diverted into the decoy trap" width="720">
+</p>
+
 **Agent Trap Firewall** is an open-source reverse-proxy firewall written in **Rust** (a single ~3.6 MB static binary, no runtime dependencies) that sits in front of your **website or web application** — Next.js, Laravel, Django, Rails, WordPress, Go, or a static site.
 
 Human visitors and legitimate crawlers are forwarded straight to your real website (the *upstream*) with under 1 ms of added latency. **Offensive AI agents** and **automated pentesting / bug-hunting bots**, on the other hand, are risk-scored in real time, slowed down (*tarpitted*), and then transparently redirected into a **decoy environment**:

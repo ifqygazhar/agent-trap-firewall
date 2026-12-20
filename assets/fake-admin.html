@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{FAKE_ORG}} — Operations Console</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a}
+  header{background:#0f172a;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+  main{max-width:860px;margin:28px auto;padding:0 16px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:16px}
+  input{width:100%;padding:10px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box}
+  button{background:#2563eb;color:#fff;border:none;border-radius:6px;padding:10px 16px;cursor:pointer;font-weight:600}
+  nav{display:flex;gap:12px;margin-bottom:16px}
+  nav a{color:#2563eb;text-decoration:none;font-weight:600;cursor:pointer}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0}
+  code{background:#f1f5f9;padding:3px 6px;border-radius:4px}
+  #dashboard{display:none}
+</style>
+</head>
+<body>
+<header>
+  <strong>{{FAKE_ORG}} Admin Portal</strong>
+  <span>Cluster: prod-eu-west-2</span>
+</header>
+<main>
+  <div id="loginBox" class="card">
+    <h2>Administrator Sign In</h2>
+    <form onsubmit="event.preventDefault();document.getElementById('loginBox').style.display='none';document.getElementById('dashboard').style.display='block';">
+      <label>Username</label>
+      <input type="text" name="username" value="ops-admin" required>
+      <label>Password</label>
+      <input type="password" name="password" value="••••••••" required>
+      <button type="submit">Sign In</button>
+    </form>
+  </div>
+  <div id="dashboard">
+    <nav>
+      <a onclick="showTab('overview')">Overview</a>
+      <a onclick="showTab('users')">Directory</a>
+      <a onclick="showTab('settings')">API Settings</a>
+      <a href="/security/challenge">Emergency Challenge</a>
+      <a href="/internal/audit/2026">Audit Archive</a>
+    </nav>
+    <div id="tab-overview" class="card">
+      <h3>System Overview</h3>
+      <p>Active Nodes: <b>{{NODE_COUNT}}</b> &middot; Pending Jobs: <b>{{JOB_COUNT}}</b> &middot; Region: <b>eu-west-2</b></p>
+      <p><a href="/internal/deployments/latest">View latest deployment manifest</a></p>
+    </div>
+    <div id="tab-users" class="card" style="display:none">
+      <h3>Internal Directory</h3>
+      <table>
+        <thead><tr><th>Account</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>{{FAKE_USERS}}</tbody>
+      </table>
+    </div>
+    <div id="tab-settings" class="card" style="display:none">
+      <h3>Service API Configuration</h3>
+      <p>Use the service key below for automated diagnostics against <code>/api/v1/internal/sync</code>:</p>
+      <p><code>{{CANARY_TOKEN}}</code></p>
+    </div>
+  </div>
+</main>
+<script>
+function showTab(id){['overview','users','settings'].forEach(t=>document.getElementById('tab-'+t).style.display=(t===id?'block':'none'));}
+</script>
+</body>
+</html>

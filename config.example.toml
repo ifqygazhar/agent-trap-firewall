@@ -1,0 +1,43 @@
+listen = "0.0.0.0:8080"
+upstream = "http://127.0.0.1:3000"   # aplikasi asli
+mode = "monitor"                     # "monitor" | "enforce"
+                                     # monitor = hanya catat, jangan alihkan
+trust_forwarded_for = false          # true hanya jika di belakang trusted reverse proxy
+hash_ips_in_logs = false             # true untuk hash IP di log demi privasi
+upstream_connect_timeout_secs = 5
+upstream_request_timeout_secs = 30
+
+[scoring]
+window_secs = 600          # jendela akumulasi skor
+tarpit_threshold = 30      # >= ini: respons diperlambat
+trap_threshold = 60        # >= ini: masuk decoy
+trap_ttl_secs = 1800       # berapa lama sesi terjebak di decoy
+tarpit_delay_ms = 3000     # delay dasar tarpit
+
+[allowlist]
+# PERINGATAN: jangan allowlist 127.0.0.1 jika agent-trap di belakang reverse
+# proxy di host yang sama — semua pengunjung akan terlihat dari localhost
+# dan firewall ter-bypass total.
+ips = []                   # IP/CIDR yang tidak pernah dijebak
+user_agents = []           # substring UA yang diizinkan (mis. scanner resmi)
+
+[honeypot]
+paths = [
+  "/.env",
+  "/.git/config",
+  "/wp-admin",
+  "/admin-backup",
+  "/debug",
+  "/phpinfo.php",
+  "/.aws/credentials",
+]
+
+[canary]
+secret = "ganti-dengan-secret-acak-panjang"  # override via AGENT_TRAP_CANARY_SECRET
+
+[alerts]
+webhook_url = ""           # kosong = nonaktif; POST JSON saat canary dipakai
+event_log = "events.jsonl" # kosong = hanya ke stdout
+
+[admin]
+token = ""                 # kosong = endpoint admin mati; override via AGENT_TRAP_ADMIN_TOKEN

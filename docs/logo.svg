@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Agent Trap Firewall logo">
+  <rect width="512" height="512" rx="96" fill="#0b1026"/>
+  <!-- Tetris-block shield -->
+  <g stroke="#0b1026" stroke-width="6" stroke-linejoin="round">
+    <!-- top row -->
+    <path d="M116 84h64v64h-64zM180 84h64v64h-64zM180 148h64v64h-64z" fill="#f97316"/>
+    <path d="M268 84h64v64h-64zM332 84h64v64h-64zM332 148h64v64h-64z" fill="#22d3ee"/>
+    <!-- left column -->
+    <path d="M116 148h64v64h-64zM52 212h64v64H52zM116 212h64v64h-64zM116 276h64v64h-64z" fill="#14b8a6"/>
+    <!-- right column -->
+    <path d="M396 148h64v64h-64zM396 212h64v64h-64zM332 276h64v64h-64zM396 276h64v64h-64z" fill="#f59e0b"/>
+    <!-- bottom point -->
+    <path d="M116 340h64v64h-64zM180 404h64v64h-64zM244 404h24v18l-12 46-12-46z" fill="#8b5cf6"/>
+    <path d="M268 404h64v64h-64zM332 340h64v64h-64z" fill="#f97316"/>
+  </g>
+  <!-- Labyrinth -->
+  <g fill="none" stroke="#67e8f9" stroke-width="11" stroke-linecap="round">
+    <circle cx="256" cy="256" r="104"/>
+    <path d="M256 180a76 76 0 1 1-76 76"/>
+    <path d="M332 256a76 76 0 0 1-76 76"/>
+    <path d="M256 208a48 48 0 1 0 48 48"/>
+  </g>
+  <g fill="none" stroke="#fb923c" stroke-width="11" stroke-linecap="round">
+    <path d="M176 196a104 104 0 0 1 34-34"/>
+    <path d="M336 316a104 104 0 0 1-34 34"/>
+  </g>
+  <!-- Trapped robot agent -->
+  <g>
+    <line x1="232" y1="216" x2="224" y2="196" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
+    <line x1="280" y1="216" x2="288" y2="196" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="224" cy="194" r="9" fill="#fb923c"/>
+    <circle cx="288" cy="194" r="9" fill="#fb923c"/>
+    <rect x="204" y="214" width="104" height="84" rx="34" fill="#e2e8f0"/>
+    <rect x="218" y="228" width="76" height="56" rx="24" fill="#0b1026"/>
+    <circle cx="240" cy="252" r="8" fill="#22d3ee"/>
+    <circle cx="272" cy="252" r="8" fill="#22d3ee"/>
+    <path d="M244 268q12 10 24 0" fill="none" stroke="#22d3ee" stroke-width="6" stroke-linecap="round"/>
+    <rect x="192" y="242" width="14" height="30" rx="7" fill="#fb923c"/>
+    <rect x="306" y="242" width="14" height="30" rx="7" fill="#fb923c"/>
+  </g>
+</svg>

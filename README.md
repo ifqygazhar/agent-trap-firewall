@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" alt="Agent Trap Firewall logo" width="220">
+  <img src="docs/logo.svg" alt="Agent Trap Firewall logo" width="220">
 </p>
 
 <h1 align="center">Agent Trap Firewall (<code>agent-trap</code>)</h1>

@@ -23,6 +23,24 @@ Human visitors and legitimate crawlers are forwarded straight to your real websi
 
 > **Security warning:** `agent-trap` is an additional **deception & active-defense layer** for slowing down and detecting AI agents and automated scanners — it is **not a replacement** for patching website vulnerabilities, proper authentication, infrastructure rate limiting, or a production WAF.
 
+## Live Demo
+
+A real victim site protected by the Cloudflare adapter is live at
+**https://daychair-landing.rapidquartz728.workers.dev/** — an ordinary
+dental-scheduling landing page (Daychair) with `agent-trap` running in
+front of it in `enforce` mode, state persisted in Cloudflare KV.
+
+Try it like an attacker would:
+
+1. Open the homepage — you get the real Daychair site.
+2. Probe a honeypot path such as `/.env` — you are diverted into the decoy
+   labyrinth instead.
+3. Go back to `/` — you stay in the decoy (sticky trap, 30 minutes), even
+   if you rotate your User-Agent.
+4. Visit `/security/challenge` — the Tetris gate. Clear 3 lines to "unlock"
+   an emergency access token; it is a canary, and using it triggers a
+   24-hour block.
+
 ## How It Works
 
 ```

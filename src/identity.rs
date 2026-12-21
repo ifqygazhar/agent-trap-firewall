@@ -87,3 +87,90 @@ pub fn is_allowlisted(ip: IpAddr, user_agent: &str, allowlist: &AllowlistConfig)
     }
     false
 }
+
+/// Bucket key shared by every visitor from the same IP, regardless of
+/// User-Agent or cookie. Strong signals (honeypot, payload, traversal,
+/// canary) are mirrored here so rotating the User-Agent cannot reset them.
+pub fn ip_bucket_key(ip: IpAddr) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"ip|");
+    hasher.update(ip.to_string().as_bytes());
+    format!("ip:{}", hex_encode(&hasher.finalize()[..16]))
+}
+
+/// Bucket key shared by a whole subnet (/24 IPv4, /64 IPv6). Receives a
+/// reduced share of strong signals so rotating IPs inside one cloud/VPN
+/// range still accumulates, without one visitor instantly trapping a
+/// whole NAT/CGNAT range.
+pub fn subnet_bucket_key(ip: IpAddr) -> String {
+    let network = match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            format!("{}.{}.{}.0/24", o[0], o[1], o[2])
+        }
+        IpAddr::V6(v6) => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+    };
+    let mut hasher = Sha256::new();
+    hasher.update(b"net|");
+    hasher.update(network.as_bytes());
+    format!("net:{}", hex_encode(&hasher.finalize()[..16]))
+}
+
+pub const STICKY_COOKIE_NAME: &str = "__atf_id";
+
+fn cookie_signature(secret: &str, id: &str) -> String {
+    match HmacSha256::new_from_slice(secret.as_bytes()) {
+        Ok(mut mac) => {
+            mac.update(b"cookie:");
+            mac.update(id.as_bytes());
+            hex_encode(&mac.finalize().into_bytes()[..8])
+        }
+        Err(_) => String::new(),
+    }
+}
+
+/// Issues a fresh sticky-cookie value `<id>.<sig>`; the id is random and
+/// the signature prevents visitors from forging or choosing identities.
+pub fn issue_sticky_cookie(secret: &str) -> String {
+    let id = format!("{:016x}{:016x}", fastrand::u64(..), fastrand::u64(..));
+    format!("{id}.{}", cookie_signature(secret, &id))
+}
+
+/// Validates a sticky-cookie value and returns its identity key. The same
+/// cookie keeps the same identity across IP and User-Agent changes.
+pub fn sticky_cookie_identity_key(secret: &str, value: &str) -> Option<String> {
+    let (id, sig) = value.split_once('.')?;
+    if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let expected = cookie_signature(secret, id);
+    if expected.len() != sig.len() {
+        return None;
+    }
+    let mut diff = 0u8;
+    for (a, b) in expected.bytes().zip(sig.bytes()) {
+        diff |= a ^ b;
+    }
+    if diff != 0 {
+        return None;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(b"cookie|");
+    hasher.update(id.as_bytes());
+    Some(format!("ck:{}", hex_encode(&hasher.finalize()[..16])))
+}
+
+pub fn extract_sticky_cookie(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
+    for part in raw.split(';') {
+        if let Some((name, value)) = part.trim().split_once('=') {
+            if name == STICKY_COOKIE_NAME {
+                return Some(value.trim().to_string());
+            }
+        }
+    }
+    None
+}

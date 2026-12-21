@@ -90,6 +90,7 @@ async fn trapped_identity_gets_decoy_and_recovers_after_ttl() {
             trap_threshold: 60,
             trap_ttl_secs: 1, // short TTL for test
             tarpit_delay_ms: 10,
+            ..Default::default()
         },
         ..Default::default()
     };

@@ -15,7 +15,9 @@ use crate::config::Config;
 use crate::decoy::serve_decoy;
 use crate::events::{utc_now_iso8601, EventLogger, SecurityEvent};
 use crate::identity::{
-    compute_identity_key, extract_client_ip, extract_user_agent, format_ip_for_log, is_allowlisted,
+    compute_identity_key, extract_client_ip, extract_sticky_cookie, extract_user_agent,
+    format_ip_for_log, ip_bucket_key, is_allowlisted, issue_sticky_cookie,
+    sticky_cookie_identity_key, subnet_bucket_key, STICKY_COOKIE_NAME,
 };
 use crate::patterns::PatternMatcher;
 use crate::proxy::{
@@ -111,7 +113,30 @@ async fn handle_request(
     );
     let user_agent = extract_user_agent(req.headers()).to_string();
 
-    let identity_key = compute_identity_key(client_ip, &user_agent);
+    // Identity: signed sticky cookie when enabled (survives IP/UA changes),
+    // otherwise the classic IP+UA hash. Shared IP/subnet buckets in scoring
+    // catch strong signals even when cookies are dropped or rotated.
+    let mut set_cookie: Option<String> = None;
+    let identity_key = if state.config.scoring.sticky_cookie {
+        match extract_sticky_cookie(req.headers())
+            .and_then(|v| sticky_cookie_identity_key(&state.config.canary.secret, &v))
+        {
+            Some(key) => key,
+            None => {
+                let value = issue_sticky_cookie(&state.config.canary.secret);
+                let key = sticky_cookie_identity_key(&state.config.canary.secret, &value)
+                    .unwrap_or_else(|| compute_identity_key(client_ip, &user_agent));
+                set_cookie = Some(format!(
+                    "{STICKY_COOKIE_NAME}={value}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax"
+                ));
+                key
+            }
+        }
+    } else {
+        compute_identity_key(client_ip, &user_agent)
+    };
+    let ip_bucket = ip_bucket_key(client_ip);
+    let subnet_bucket = subnet_bucket_key(client_ip);
     let ip_for_log = format_ip_for_log(client_ip, &state.config);
     let allowlisted = is_allowlisted(client_ip, &user_agent, &state.config.allowlist);
 
@@ -167,6 +192,8 @@ async fn handle_request(
         &state.store,
         &EvalInput {
             identity_key: &identity_key,
+            ip_bucket_key: &ip_bucket,
+            subnet_bucket_key: &subnet_bucket,
             method: &method,
             path: &path,
             query: &query,
@@ -219,7 +246,7 @@ async fn handle_request(
         );
     }
 
-    match eval.action {
+    let mut response = match eval.action {
         Action::Blocked => {
             state.store.metrics.blocked.fetch_add(1, Ordering::Relaxed);
             state.events.emit(
@@ -337,7 +364,15 @@ async fn handle_request(
             let rebuilt = Request::from_parts(parts, body_for_forward);
             do_forward(&state, client_ip, rebuilt, &path, &method).await
         }
+    };
+    if let Some(cookie) = set_cookie {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&cookie) {
+            response
+                .headers_mut()
+                .append(axum::http::header::SET_COOKIE, value);
+        }
     }
+    response
 }
 
 async fn do_forward(

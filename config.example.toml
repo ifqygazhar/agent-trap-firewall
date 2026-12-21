@@ -13,6 +13,9 @@ tarpit_threshold = 30      # >= ini: respons diperlambat
 trap_threshold = 60        # >= ini: masuk decoy
 trap_ttl_secs = 1800       # berapa lama sesi terjebak di decoy
 tarpit_delay_ms = 3000     # delay dasar tarpit
+ip_bucket_weight_percent = 100     # % sinyal kuat dicerminkan ke bucket per-IP (anti rotasi UA)
+subnet_bucket_weight_percent = 50  # % sinyal kuat dicerminkan ke bucket subnet /24-/64
+sticky_cookie = true       # cookie bertanda tangan agar identitas awet lintas IP/UA
 
 [allowlist]
 # PERINGATAN: jangan allowlist 127.0.0.1 jika agent-trap di belakang reverse

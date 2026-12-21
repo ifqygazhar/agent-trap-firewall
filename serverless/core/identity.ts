@@ -210,3 +210,71 @@ export function isAllowlisted(
   }
   return false;
 }
+
+/** Bucket key shared by every visitor from the same IP (see Rust identity.rs). */
+export async function ipBucketKey(ip: string): Promise<string> {
+  const digest = await sha256(`ip|${ip}`);
+  return `ip:${hexEncode(digest.subarray(0, 16))}`;
+}
+
+/** Bucket key shared by a whole subnet (/24 IPv4, /64 IPv6). */
+export async function subnetBucketKey(ip: string): Promise<string> {
+  let network = ip;
+  const v4 = parseIpv4(ip);
+  if (v4 !== null) {
+    const o = ip.split(".");
+    network = `${o[0]}.${o[1]}.${o[2]}.0/24`;
+  } else {
+    const v6 = parseIpv6ToBigInt(ip);
+    if (v6 !== null) {
+      const groups: string[] = [];
+      for (let i = 3; i >= 0; i -= 1) {
+        groups.push(((v6 >> BigInt(16 * (i + 4))) & 0xffffn).toString(16));
+      }
+      network = `${groups.join(":")}::/64`;
+    }
+  }
+  const digest = await sha256(`net|${network}`);
+  return `net:${hexEncode(digest.subarray(0, 16))}`;
+}
+
+export const STICKY_COOKIE_NAME = "__atf_id";
+
+async function cookieSignature(secret: string, id: string): Promise<string> {
+  const mac = await hmacSha256(secret, `cookie:${id}`);
+  return hexEncode(mac.subarray(0, 8));
+}
+
+export async function issueStickyCookie(secret: string): Promise<string> {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const id = hexEncode(bytes);
+  return `${id}.${await cookieSignature(secret, id)}`;
+}
+
+export async function stickyCookieIdentityKey(
+  secret: string,
+  value: string
+): Promise<string | null> {
+  const dot = value.indexOf(".");
+  if (dot < 0) return null;
+  const id = value.slice(0, dot);
+  const sig = value.slice(dot + 1);
+  if (!/^[0-9a-f]{32}$/.test(id)) return null;
+  const expected = await cookieSignature(secret, id);
+  if (!constantTimeEqual(expected, sig)) return null;
+  const digest = await sha256(`cookie|${id}`);
+  return `ck:${hexEncode(digest.subarray(0, 16))}`;
+}
+
+export function extractStickyCookie(headers: Headers): string | null {
+  const raw = headers.get("cookie");
+  if (!raw) return null;
+  for (const part of raw.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq > 0 && part.slice(0, eq).trim() === STICKY_COOKIE_NAME) {
+      return part.slice(eq + 1).trim();
+    }
+  }
+  return null;
+}

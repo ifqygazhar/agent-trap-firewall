@@ -8,6 +8,9 @@ export interface ScoringConfig {
   trapThreshold: number;
   trapTtlSecs: number;
   tarpitDelayMs: number;
+  ipBucketWeightPercent: number;
+  subnetBucketWeightPercent: number;
+  stickyCookie: boolean;
 }
 
 export interface AllowlistConfig {
@@ -118,6 +121,7 @@ export interface EvalResult {
   triggeredRules: string[];
   enteredTrapNow: boolean;
   alreadyTrapped: boolean;
+  strongPoints: number;
 }
 
 export interface StateStore {

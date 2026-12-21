@@ -90,6 +90,7 @@ export function evaluateRequestOnRecord(
         triggeredRules: ["blocked"],
         enteredTrapNow: false,
         alreadyTrapped: false,
+        strongPoints: 0,
       },
     };
   }
@@ -117,6 +118,7 @@ export function evaluateRequestOnRecord(
         triggeredRules: triggered,
         enteredTrapNow: false,
         alreadyTrapped: wasTrapped,
+        strongPoints: 100,
       },
     };
   }
@@ -132,11 +134,14 @@ export function evaluateRequestOnRecord(
         triggeredRules: triggered,
         enteredTrapNow: false,
         alreadyTrapped: true,
+        strongPoints: 0,
       },
     };
   }
 
+  let strongPoints = 0;
   if (isHoneypot) {
+    strongPoints += 100;
     rec.scoreEvents.push({
       ruleId: "honeypot_path",
       points: 100,
@@ -147,6 +152,7 @@ export function evaluateRequestOnRecord(
 
   if (patternHits > 0) {
     const pts = Math.min(patternHits * 25, 50);
+    strongPoints += pts;
     rec.scoreEvents.push({
       ruleId: "payload_pattern",
       points: pts,
@@ -156,6 +162,7 @@ export function evaluateRequestOnRecord(
   }
 
   if (traversal) {
+    strongPoints += 40;
     rec.scoreEvents.push({
       ruleId: "path_traversal",
       points: 40,
@@ -252,6 +259,7 @@ export function evaluateRequestOnRecord(
       triggeredRules: triggered,
       enteredTrapNow,
       alreadyTrapped: false,
+      strongPoints,
     },
   };
 }

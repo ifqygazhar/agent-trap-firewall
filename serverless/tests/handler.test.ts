@@ -206,7 +206,8 @@ describe("end-to-end serverless handler & platform adapters", () => {
       { onEvent: () => {} }
     );
 
-    assert.equal(map.size, 1);
+    // identity record + shared IP bucket + shared subnet bucket
+    assert.equal(map.size, 3);
   });
 
   it("runs Cloudflare Pages middleware pass-through via context.next()", async () => {

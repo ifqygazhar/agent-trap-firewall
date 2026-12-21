@@ -84,6 +84,9 @@ To protect an existing Next.js or Vercel app directly:
 | `AGENT_TRAP_TRAP_THRESHOLD` | `"60"` | Minimum score to enter the decoy trap |
 | `AGENT_TRAP_TRAP_TTL_SECS` | `"1800"` | Sticky trap duration in seconds |
 | `AGENT_TRAP_TARPIT_DELAY_MS` | `"3000"` | Delay in ms applied to tarpitted requests |
+| `AGENT_TRAP_IP_BUCKET_WEIGHT_PERCENT` | `"100"` | % of strong-signal points mirrored into the per-IP bucket (UA-rotation resistance) |
+| `AGENT_TRAP_SUBNET_BUCKET_WEIGHT_PERCENT` | `"50"` | % mirrored into the per-subnet bucket (/24, /64) |
+| `AGENT_TRAP_STICKY_COOKIE` | `"true"` | Signed sticky cookie so identity survives IP/UA changes |
 | `AGENT_TRAP_ALLOWLIST_IPS` | `""` | Comma-separated IPv4/IPv6 addresses or CIDRs to bypass scoring |
 | `AGENT_TRAP_ALLOWLIST_USER_AGENTS` | `""` | Comma-separated User-Agent substrings to bypass scoring |
 | `AGENT_TRAP_HONEYPOT_PATHS` | *(default 7 paths)* | Comma-separated custom honeypot paths |

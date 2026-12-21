@@ -6,12 +6,25 @@ import {
   computeIdentityKey,
   constantTimeEqual,
   extractClientIp,
+  extractStickyCookie,
   extractUserAgent,
   formatIpForLog,
+  ipBucketKey,
   isAllowlisted,
+  issueStickyCookie,
+  STICKY_COOKIE_NAME,
+  stickyCookieIdentityKey,
+  subnetBucketKey,
 } from "./identity.js";
-import { evaluateRequestOnRecord } from "./scoring.js";
-import type { Config, HandlerOptions, StateStore } from "./types.js";
+import { BLOCK_TTL_MS, evaluateRequestOnRecord } from "./scoring.js";
+import {
+  createIdentityRecord,
+  currentScore,
+  isBlocked,
+  isTrapped,
+  pruneIdentityRecord,
+} from "./state.js";
+import type { Config, EvalResult, HandlerOptions, IdentityRecord, StateStore } from "./types.js";
 
 export const MAX_INSPECT_BODY_BYTES = 1024 * 1024;
 
@@ -317,7 +330,37 @@ export async function handleRequest(
 
   const clientIp = extractClientIp(request.headers, config.trustForwardedFor);
   const userAgent = extractUserAgent(request.headers);
-  const identityKey = await computeIdentityKey(clientIp, userAgent);
+  let setCookie: string | null = null;
+  let identityKey: string;
+  if (config.scoring.stickyCookie) {
+    const cookieValue = extractStickyCookie(request.headers);
+    const fromCookie = cookieValue
+      ? await stickyCookieIdentityKey(config.canary.secret, cookieValue)
+      : null;
+    if (fromCookie) {
+      identityKey = fromCookie;
+    } else {
+      const value = await issueStickyCookie(config.canary.secret);
+      identityKey =
+        (await stickyCookieIdentityKey(config.canary.secret, value)) ??
+        (await computeIdentityKey(clientIp, userAgent));
+      setCookie = `${STICKY_COOKIE_NAME}=${value}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax`;
+    }
+  } else {
+    identityKey = await computeIdentityKey(clientIp, userAgent);
+  }
+  const ipBucket = await ipBucketKey(clientIp);
+  const subnetBucket = await subnetBucketKey(clientIp);
+  const withCookie = (res: Response): Response => {
+    if (!setCookie) return res;
+    const headers = new Headers(res.headers);
+    headers.append("set-cookie", setCookie);
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+  };
   const ipForLog = await formatIpForLog(clientIp, config);
   const allowlisted = isAllowlisted(clientIp, userAgent, config.allowlist);
 
@@ -359,33 +402,139 @@ export async function handleRequest(
         { ...emitOpts, sendWebhook: true }
       );
     }
-    return forwardToUpstream(
-      request,
-      bodyState,
-      clientIp,
-      config,
-      store,
-      options,
-      nowMs
+    return withCookie(
+      await forwardToUpstream(
+        request,
+        bodyState,
+        clientIp,
+        config,
+        store,
+        options,
+        nowMs
+      )
     );
   }
 
+  const windowMs = config.scoring.windowSecs * 1000;
+  const loadBucket = async (key: string): Promise<IdentityRecord> => {
+    const rec = (await store.getIdentity(key)) ?? createIdentityRecord(nowMs);
+    pruneIdentityRecord(rec, nowMs, windowMs);
+    return rec;
+  };
+  const ipBucketRecord = await loadBucket(ipBucket);
+  const subnetBucketRecord = await loadBucket(subnetBucket);
+
   const existingRecord = await store.getIdentity(identityKey);
-  const { result: evalResult, record, ttlSecs } = evaluateRequestOnRecord(
-    config,
-    existingRecord,
-    {
-      identityKey,
-      method,
-      path,
-      query,
-      userAgent,
-      bodyPreview,
-      canaryDetected,
-      forceHoneypot,
-    },
-    nowMs
-  );
+  let evalResult: EvalResult;
+  let record: IdentityRecord;
+  let ttlSecs: number;
+
+  if (
+    !canaryDetected &&
+    config.mode === "enforce" &&
+    (isBlocked(ipBucketRecord, nowMs) ||
+      isTrapped(ipBucketRecord, nowMs) ||
+      isTrapped(subnetBucketRecord, nowMs))
+  ) {
+    // Trap/block earned under a different UA/cookie from this IP/subnet.
+    record = existingRecord ?? createIdentityRecord(nowMs);
+    ttlSecs = config.scoring.trapTtlSecs;
+    const blocked = isBlocked(ipBucketRecord, nowMs);
+    evalResult = {
+      action: blocked ? "blocked" : "trap",
+      rawAction: blocked ? "blocked" : "trap",
+      totalScore: Math.max(
+        currentScore(ipBucketRecord),
+        currentScore(subnetBucketRecord)
+      ),
+      triggeredRules: [
+        blocked
+          ? "shared_ip_blocked"
+          : isTrapped(ipBucketRecord, nowMs)
+            ? "shared_ip_trap"
+            : "shared_subnet_trap",
+      ],
+      enteredTrapNow: false,
+      alreadyTrapped: !blocked,
+      strongPoints: 0,
+    };
+  } else {
+    const evaluated = evaluateRequestOnRecord(
+      config,
+      existingRecord,
+      {
+        identityKey,
+        method,
+        path,
+        query,
+        userAgent,
+        bodyPreview,
+        canaryDetected,
+        forceHoneypot,
+      },
+      nowMs
+    );
+    evalResult = evaluated.result;
+    record = evaluated.record;
+    ttlSecs = evaluated.ttlSecs;
+
+    // Mirror strong signals into shared IP/subnet buckets.
+    if (evalResult.strongPoints > 0) {
+      const applyBucket = async (
+        key: string,
+        rec: IdentityRecord,
+        weightPercent: number,
+        rule: string
+      ): Promise<boolean> => {
+        const points = Math.floor(
+          (evalResult.strongPoints * weightPercent) / 100
+        );
+        if (points <= 0) return false;
+        rec.scoreEvents.push({ ruleId: rule, points, atMs: nowMs });
+        rec.lastSeenMs = nowMs;
+        if (config.mode === "enforce") {
+          if (canaryDetected && rule === "shared_ip_signal") {
+            rec.blockedUntilMs = nowMs + BLOCK_TTL_MS;
+          } else if (
+            currentScore(rec) >= config.scoring.trapThreshold &&
+            !isTrapped(rec, nowMs)
+          ) {
+            rec.trappedUntilMs = nowMs + config.scoring.trapTtlSecs * 1000;
+          }
+        }
+        try {
+          await store.setIdentity(key, rec, Math.max(ttlSecs, 24 * 3600));
+        } catch {
+          // best-effort
+        }
+        return isTrapped(rec, nowMs) || isBlocked(rec, nowMs);
+      };
+      const ipTrapped = await applyBucket(
+        ipBucket,
+        ipBucketRecord,
+        config.scoring.ipBucketWeightPercent,
+        "shared_ip_signal"
+      );
+      const netTrapped = await applyBucket(
+        subnetBucket,
+        subnetBucketRecord,
+        config.scoring.subnetBucketWeightPercent,
+        "shared_subnet_signal"
+      );
+      if (
+        config.mode === "enforce" &&
+        (ipTrapped || netTrapped) &&
+        (evalResult.action === "allow" || evalResult.action === "tarpit")
+      ) {
+        evalResult.action = "trap";
+        evalResult.rawAction = "trap";
+        evalResult.enteredTrapNow = true;
+        evalResult.triggeredRules.push(
+          ipTrapped ? "shared_ip_trap" : "shared_subnet_trap"
+        );
+      }
+    }
+  }
 
   let canaryTokenToServe = record.issuedCanary;
   let newlyIssuedCanary = false;
@@ -449,7 +598,7 @@ export async function handleRequest(
         },
         { ...emitOpts, sendWebhook: false }
       );
-      return textResponse(403, "Forbidden\n");
+      return withCookie(textResponse(403, "Forbidden\n"));
     }
 
     case "trap": {
@@ -503,13 +652,15 @@ export async function handleRequest(
         { ...emitOpts, sendWebhook: false }
       );
 
-      return serveDecoy(
+      return withCookie(
+        await serveDecoy(
         identityKey,
         path,
         query,
         request.headers,
-        canaryTokenToServe ??
-          (await generateCanary(config.canary.secret, identityKey))
+          canaryTokenToServe ??
+            (await generateCanary(config.canary.secret, identityKey))
+        )
       );
     }
 
@@ -531,27 +682,31 @@ export async function handleRequest(
       if (config.scoring.tarpitDelayMs > 0) {
         await sleepFn(config.scoring.tarpitDelayMs);
       }
-      return forwardToUpstream(
-        request,
-        bodyState,
-        clientIp,
-        config,
-        store,
-        options,
-        nowMs
+      return withCookie(
+        await forwardToUpstream(
+          request,
+          bodyState,
+          clientIp,
+          config,
+          store,
+          options,
+          nowMs
+        )
       );
     }
 
     case "allow":
     default:
-      return forwardToUpstream(
-        request,
-        bodyState,
-        clientIp,
-        config,
-        store,
-        options,
-        nowMs
+      return withCookie(
+        await forwardToUpstream(
+          request,
+          bodyState,
+          clientIp,
+          config,
+          store,
+          options,
+          nowMs
+        )
       );
   }
 }

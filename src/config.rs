@@ -72,6 +72,13 @@ pub struct ScoringConfig {
     pub trap_threshold: u32,
     pub trap_ttl_secs: u64,
     pub tarpit_delay_ms: u64,
+    /// Share (percent) of strong-signal points mirrored into the per-IP
+    /// bucket, so User-Agent rotation cannot reset them. 0 disables.
+    pub ip_bucket_weight_percent: u32,
+    /// Share (percent) mirrored into the per-subnet bucket (/24, /64).
+    pub subnet_bucket_weight_percent: u32,
+    /// Issue a signed sticky cookie so identity survives IP/UA changes.
+    pub sticky_cookie: bool,
 }
 
 impl Default for ScoringConfig {
@@ -82,6 +89,9 @@ impl Default for ScoringConfig {
             trap_threshold: 60,
             trap_ttl_secs: 1800,
             tarpit_delay_ms: 3000,
+            ip_bucket_weight_percent: 100,
+            subnet_bucket_weight_percent: 50,
+            sticky_cookie: true,
         }
     }
 }
@@ -216,6 +226,13 @@ impl Config {
         if self.scoring.trap_ttl_secs == 0 {
             return Err(ConfigError::Validation(
                 "scoring.trap_ttl_secs must be > 0".to_string(),
+            ));
+        }
+        if self.scoring.ip_bucket_weight_percent > 100
+            || self.scoring.subnet_bucket_weight_percent > 100
+        {
+            return Err(ConfigError::Validation(
+                "scoring bucket weight percents must be <= 100".to_string(),
             ));
         }
         if self.upstream_connect_timeout_secs == 0 || self.upstream_request_timeout_secs == 0 {

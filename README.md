@@ -167,7 +167,7 @@ Measured against `demo/upstream.py` on Linux x86_64 (100 consecutive normal requ
 
 ## Known Limitations (v0.1)
 
-- Visitor identity is `hash(IP + User-Agent)`. An attacker who rotates their User-Agent gets a fresh identity; IP-level scoring is on the roadmap.
+- Visitor identity is a signed sticky cookie (falling back to `hash(IP + User-Agent)`), and strong signals (honeypot, payload, traversal, canary) are mirrored into shared per-IP and per-subnet (`/24`, `/64`) score buckets — so rotating User-Agent, dropping cookies, or hopping IPs inside one range no longer resets a trap. Weak signals stay per-identity to protect shared NAT/CGNAT addresses; bucket weights are configurable (`ip_bucket_weight_percent`, `subnet_bucket_weight_percent`).
 - State is in-memory only: restarting the process resets scores, traps, and blocks.
 - WebSocket is not proxied yet (answered with `501`); route WebSocket paths straight to the upstream in Nginx/Caddy if your website needs them.
 - Chunked request bodies over 1 MiB are answered with `413` (large bodies with a `Content-Length` are forwarded without inspection).

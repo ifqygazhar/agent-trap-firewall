@@ -58,6 +58,9 @@ export function defaultConfig(): Config {
       trapThreshold: 60,
       trapTtlSecs: 1800,
       tarpitDelayMs: 3000,
+      ipBucketWeightPercent: 100,
+      subnetBucketWeightPercent: 50,
+      stickyCookie: true,
     },
     allowlist: {
       ips: [],
@@ -128,6 +131,18 @@ export function configFromEnv(env: EnvRecord): Config {
       tarpitDelayMs: parseNonNegativeInt(
         envStr(env, "AGENT_TRAP_TARPIT_DELAY_MS"),
         base.scoring.tarpitDelayMs
+      ),
+      ipBucketWeightPercent: parseNonNegativeInt(
+        envStr(env, "AGENT_TRAP_IP_BUCKET_WEIGHT_PERCENT"),
+        base.scoring.ipBucketWeightPercent
+      ),
+      subnetBucketWeightPercent: parseNonNegativeInt(
+        envStr(env, "AGENT_TRAP_SUBNET_BUCKET_WEIGHT_PERCENT"),
+        base.scoring.subnetBucketWeightPercent
+      ),
+      stickyCookie: parseBool(
+        envStr(env, "AGENT_TRAP_STICKY_COOKIE"),
+        base.scoring.stickyCookie
       ),
     },
     allowlist: {

@@ -17,6 +17,8 @@ pub enum Action {
 #[derive(Debug, Clone)]
 pub struct EvalInput<'a> {
     pub identity_key: &'a str,
+    pub ip_bucket_key: &'a str,
+    pub subnet_bucket_key: &'a str,
     pub method: &'a Method,
     pub path: &'a str,
     pub query: &'a str,
@@ -70,24 +72,68 @@ pub fn evaluate_request(
     let sensitive = is_sensitive_path(&decoded_path);
     let login_post = *input.method == Method::POST && is_login_path(&decoded_path);
 
-    store.with_identity_mut(input.identity_key, now, |rec| {
+    // Shared buckets: a trap/block earned under a different User-Agent or
+    // cookie from this IP (or subnet) still applies to this request.
+    if !input.canary_detected && cfg.mode == Mode::Enforce {
+        let bucket_state = |key: &str| {
+            store.with_identity_mut(key, now, |rec| {
+                rec.prune(now, window);
+                (
+                    rec.is_blocked(now),
+                    rec.is_trapped(now),
+                    rec.current_score(),
+                )
+            })
+        };
+        let (ip_blocked, ip_trapped, ip_score) = bucket_state(input.ip_bucket_key);
+        let (_, net_trapped, net_score) = bucket_state(input.subnet_bucket_key);
+        if ip_blocked {
+            return EvalResult {
+                action: Action::Blocked,
+                raw_action: Action::Blocked,
+                total_score: ip_score,
+                triggered_rules: vec!["shared_ip_blocked"],
+                entered_trap_now: false,
+                already_trapped: false,
+            };
+        }
+        if ip_trapped || net_trapped {
+            return EvalResult {
+                action: Action::Trap,
+                raw_action: Action::Trap,
+                total_score: ip_score.max(net_score),
+                triggered_rules: vec![if ip_trapped {
+                    "shared_ip_trap"
+                } else {
+                    "shared_subnet_trap"
+                }],
+                entered_trap_now: false,
+                already_trapped: true,
+            };
+        }
+    }
+
+    let (mut result, strong_points) = store.with_identity_mut(input.identity_key, now, |rec| {
         rec.prune(now, window);
         rec.total_requests = rec.total_requests.saturating_add(1);
         rec.request_timestamps.push_back(now);
 
         if rec.is_blocked(now) {
-            return EvalResult {
-                action: if cfg.mode == Mode::Enforce {
-                    Action::Blocked
-                } else {
-                    Action::Allow
+            return (
+                EvalResult {
+                    action: if cfg.mode == Mode::Enforce {
+                        Action::Blocked
+                    } else {
+                        Action::Allow
+                    },
+                    raw_action: Action::Blocked,
+                    total_score: rec.current_score(),
+                    triggered_rules: vec!["blocked"],
+                    entered_trap_now: false,
+                    already_trapped: false,
                 },
-                raw_action: Action::Blocked,
-                total_score: rec.current_score(),
-                triggered_rules: vec!["blocked"],
-                entered_trap_now: false,
-                already_trapped: false,
-            };
+                0,
+            );
         }
 
         let was_trapped = rec.is_trapped(now);
@@ -104,37 +150,45 @@ pub fn evaluate_request(
                 rec.blocked_until = Some(now + block_ttl);
             }
             let total_score = rec.current_score();
-            return EvalResult {
-                action: if cfg.mode == Mode::Enforce {
-                    Action::Blocked
-                } else {
-                    Action::Allow
+            return (
+                EvalResult {
+                    action: if cfg.mode == Mode::Enforce {
+                        Action::Blocked
+                    } else {
+                        Action::Allow
+                    },
+                    raw_action: Action::Blocked,
+                    total_score,
+                    triggered_rules: triggered,
+                    entered_trap_now: false,
+                    already_trapped: was_trapped,
                 },
-                raw_action: Action::Blocked,
-                total_score,
-                triggered_rules: triggered,
-                entered_trap_now: false,
-                already_trapped: was_trapped,
-            };
+                100,
+            );
         }
 
         // If already trapped in enforce mode, keep them trapped without needing to re-score
         if was_trapped {
-            return EvalResult {
-                action: if cfg.mode == Mode::Enforce {
-                    Action::Trap
-                } else {
-                    Action::Allow
+            return (
+                EvalResult {
+                    action: if cfg.mode == Mode::Enforce {
+                        Action::Trap
+                    } else {
+                        Action::Allow
+                    },
+                    raw_action: Action::Trap,
+                    total_score: rec.current_score(),
+                    triggered_rules: triggered,
+                    entered_trap_now: false,
+                    already_trapped: true,
                 },
-                raw_action: Action::Trap,
-                total_score: rec.current_score(),
-                triggered_rules: triggered,
-                entered_trap_now: false,
-                already_trapped: true,
-            };
+                0,
+            );
         }
 
+        let mut strong_points: u32 = 0;
         if is_honeypot {
+            strong_points = strong_points.saturating_add(100);
             rec.score_events.push(ScoreEvent {
                 rule_id: "honeypot_path",
                 points: 100,
@@ -145,6 +199,7 @@ pub fn evaluate_request(
 
         if pattern_hits > 0 {
             let pts = ((pattern_hits as u32).saturating_mul(25)).min(50);
+            strong_points = strong_points.saturating_add(pts);
             rec.score_events.push(ScoreEvent {
                 rule_id: "payload_pattern",
                 points: pts,
@@ -154,6 +209,7 @@ pub fn evaluate_request(
         }
 
         if traversal {
+            strong_points = strong_points.saturating_add(40);
             rec.score_events.push(ScoreEvent {
                 rule_id: "path_traversal",
                 points: 40,
@@ -238,13 +294,71 @@ pub fn evaluate_request(
             Mode::Enforce => raw_action,
         };
 
-        EvalResult {
-            action,
-            raw_action,
-            total_score,
-            triggered_rules: triggered,
-            entered_trap_now,
-            already_trapped: false,
+        (
+            EvalResult {
+                action,
+                raw_action,
+                total_score,
+                triggered_rules: triggered,
+                entered_trap_now,
+                already_trapped: false,
+            },
+            strong_points,
+        )
+    });
+
+    // Mirror strong signals into the shared IP/subnet buckets. Weak
+    // signals (rate, scanner UA, enumeration) stay per-identity so shared
+    // NAT/CGNAT addresses are not punished for one visitor's behavior.
+    if strong_points > 0 {
+        let apply_bucket = |key: &str, weight_percent: u32, rule: &'static str| -> bool {
+            let points = strong_points.saturating_mul(weight_percent) / 100;
+            if points == 0 {
+                return false;
+            }
+            store.with_identity_mut(key, now, |rec| {
+                rec.prune(now, window);
+                rec.score_events.push(ScoreEvent {
+                    rule_id: rule,
+                    points,
+                    at: now,
+                });
+                if cfg.mode == Mode::Enforce {
+                    if input.canary_detected && rule == "shared_ip_signal" {
+                        rec.blocked_until = Some(now + block_ttl);
+                    } else if rec.current_score() >= cfg.scoring.trap_threshold
+                        && !rec.is_trapped(now)
+                    {
+                        rec.trapped_until = Some(now + trap_ttl);
+                    }
+                }
+                rec.is_trapped(now) || rec.is_blocked(now)
+            })
+        };
+        let ip_bucket_trapped = apply_bucket(
+            input.ip_bucket_key,
+            cfg.scoring.ip_bucket_weight_percent,
+            "shared_ip_signal",
+        );
+        let net_bucket_trapped = apply_bucket(
+            input.subnet_bucket_key,
+            cfg.scoring.subnet_bucket_weight_percent,
+            "shared_subnet_signal",
+        );
+        if cfg.mode == Mode::Enforce
+            && (ip_bucket_trapped || net_bucket_trapped)
+            && matches!(result.action, Action::Allow | Action::Tarpit)
+        {
+            result.action = Action::Trap;
+            result.raw_action = Action::Trap;
+            result.entered_trap_now = true;
+            result.triggered_rules.push(if ip_bucket_trapped {
+                "shared_ip_trap"
+            } else {
+                "shared_subnet_trap"
+            });
         }
-    })
+    }
+
+    result
 }

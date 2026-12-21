@@ -3,3 +3,8 @@ events.jsonl
 *.log
 .DS_Store
 config.toml
+serverless/node_modules/
+serverless/dist/
+serverless/package-lock.json
+.wrangler/
+.vercel/

@@ -1,0 +1,33 @@
+name = "agent-trap-firewall"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Target website / origin URL to protect
+AGENT_TRAP_UPSTREAM = "https://example.com"
+
+# Start with "monitor" to observe scores without altering responses, then switch to "enforce"
+AGENT_TRAP_MODE = "monitor"
+AGENT_TRAP_TRUST_FORWARDED_FOR = "true"
+AGENT_TRAP_HASH_IPS_IN_LOGS = "false"
+
+# Scoring thresholds (same defaults as the Rust VPS binary)
+AGENT_TRAP_WINDOW_SECS = "600"
+AGENT_TRAP_TARPIT_THRESHOLD = "30"
+AGENT_TRAP_TRAP_THRESHOLD = "60"
+AGENT_TRAP_TRAP_TTL_SECS = "1800"
+AGENT_TRAP_TARPIT_DELAY_MS = "3000"
+
+# Comma-separated allowlists (optional)
+# AGENT_TRAP_ALLOWLIST_IPS = "203.0.113.10/32,198.51.100.0/24"
+# AGENT_TRAP_ALLOWLIST_USER_AGENTS = "Googlebot,UptimeRobot"
+
+# Secrets (set via `wrangler secret put` instead of committing here):
+#   wrangler secret put AGENT_TRAP_CANARY_SECRET
+#   wrangler secret put AGENT_TRAP_ADMIN_TOKEN
+#   wrangler secret put AGENT_TRAP_WEBHOOK_URL
+
+# Optional: uncomment to persist sticky traps & 24h canary blocks across edge PoPs
+# [[kv_namespaces]]
+# binding = "AGENT_TRAP_KV"
+# id = "YOUR_KV_NAMESPACE_ID"

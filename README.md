@@ -87,6 +87,17 @@ docker build -t agent-trap:local .
 docker run --rm -p 8080:8080 -v "$PWD/config.toml:/config.toml:ro" agent-trap:local
 ```
 
+### 4. Deploy Serverless (Cloudflare Workers, Cloudflare Pages & Vercel)
+
+No VPS required — the `serverless/` directory provides a zero-dependency Web-Standard TypeScript port of the scoring engine, decoys, and HMAC-SHA256 canary traps (100% cryptographically compatible with the Rust binary):
+
+- **Cloudflare Workers**: reverse proxy with optional Cloudflare KV persistence (`serverless/cloudflare-worker/wrangler.toml`).
+- **Cloudflare Pages Functions**: `_middleware.ts` protecting your Pages site directly via `context.next()` or proxying to an origin (`serverless/cloudflare-pages/`).
+- **Vercel**: standalone Edge Function reverse proxy (`serverless/vercel/api/[...path].ts` + `vercel.json`) or drop-in Next.js / Vercel Edge Middleware (`serverless/vercel/middleware.example.ts`), with optional Upstash Redis / Vercel KV persistence.
+
+See [`serverless/README.md`](serverless/README.md) for step-by-step deployment instructions and environment variables.
+
+
 ## End-to-End Demo
 
 1. **Run the demo upstream website** (Python stdlib only):

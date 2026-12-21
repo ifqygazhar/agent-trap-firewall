@@ -1,0 +1,16 @@
+name = "agent-trap-pages"
+pages_build_output_dir = "public"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Leave AGENT_TRAP_UPSTREAM empty to protect your Cloudflare Pages site directly
+# via context.next(), or set an origin URL to act as a reverse proxy.
+AGENT_TRAP_UPSTREAM = ""
+AGENT_TRAP_MODE = "monitor"
+AGENT_TRAP_TRUST_FORWARDED_FOR = "true"
+AGENT_TRAP_HASH_IPS_IN_LOGS = "false"
+
+# Optional KV namespace for persistent traps & 24h blocks across edge PoPs:
+# [[kv_namespaces]]
+# binding = "AGENT_TRAP_KV"
+# id = "YOUR_KV_NAMESPACE_ID"

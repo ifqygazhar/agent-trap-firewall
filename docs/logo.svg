@@ -1,41 +1,93 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Agent Trap Firewall logo">
-  <rect width="512" height="512" rx="96" fill="#0b1026"/>
-  <!-- Tetris-block shield -->
-  <g stroke="#0b1026" stroke-width="6" stroke-linejoin="round">
-    <!-- top row -->
-    <path d="M116 84h64v64h-64zM180 84h64v64h-64zM180 148h64v64h-64z" fill="#f97316"/>
-    <path d="M268 84h64v64h-64zM332 84h64v64h-64zM332 148h64v64h-64z" fill="#22d3ee"/>
-    <!-- left column -->
-    <path d="M116 148h64v64h-64zM52 212h64v64H52zM116 212h64v64h-64zM116 276h64v64h-64z" fill="#14b8a6"/>
-    <!-- right column -->
-    <path d="M396 148h64v64h-64zM396 212h64v64h-64zM332 276h64v64h-64zM396 276h64v64h-64z" fill="#f59e0b"/>
-    <!-- bottom point -->
-    <path d="M116 340h64v64h-64zM180 404h64v64h-64zM244 404h24v18l-12 46-12-46z" fill="#8b5cf6"/>
-    <path d="M268 404h64v64h-64zM332 340h64v64h-64z" fill="#f97316"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Agent Trap Firewall logo">
+  <defs>
+    <!-- Fresh 2026 palette: Electric Mint / Emerald + Deep Teal + Obsidian + Coral AI Spark -->
+    <linearGradient id="blade-0" x1="15%" y1="5%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#bef264"/>
+      <stop offset="55%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+
+    <linearGradient id="blade-1" x1="85%" y1="15%" x2="15%" y2="90%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+
+    <linearGradient id="blade-2" x1="10%" y1="85%" x2="80%" y2="15%">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="55%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#84cc16"/>
+    </linearGradient>
+
+    <!-- Deep inner bevel gradients for crisp 3D impossible-loop depth -->
+    <linearGradient id="inner-0" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+    <linearGradient id="inner-1" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#115e59"/>
+      <stop offset="100%" stop-color="#042f2e"/>
+    </linearGradient>
+    <linearGradient id="inner-2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+
+    <!-- Obsidian trap chamber -->
+    <radialGradient id="chamber-bg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#1e1b2e"/>
+      <stop offset="65%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#070b14"/>
+    </radialGradient>
+
+    <!-- Glowing Coral-Crimson AI Spark -->
+    <linearGradient id="spark-grad" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#ff8fa3"/>
+      <stop offset="45%" stop-color="#ff3b5c"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+
+    <!-- Soft glow behind AI spark -->
+    <radialGradient id="spark-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff3b5c" stop-opacity="0.45"/>
+      <stop offset="65%" stop-color="#ff3b5c" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#ff3b5c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Central dark obsidian trap chamber -->
+  <polygon points="256.0,155.25 343.25,205.62 343.25,306.38 256.0,356.75 168.75,306.38 168.75,205.62" fill="url(#chamber-bg)"/>
+  <circle cx="256" cy="256" r="76" fill="url(#spark-glow)"/>
+
+  <!-- 3 Interlocking Penrose-style Isometric Trap Ribbons (infinite loop) -->
+  <g stroke="#070b14" stroke-width="5" stroke-linejoin="round">
+    <!-- Inner 3D funnel walls -->
+    <polygon points="194.25,152.15 317.75,152.15 438.56,221.9 400.97,243.6 339.23,207.95 256.0,159.9 218.41,181.6" fill="url(#inner-0)"/>
+    <polygon points="376.81,254.45 315.06,361.4 194.25,431.15 194.25,387.75 256.0,352.1 339.23,304.05 339.23,260.65" fill="url(#inner-1)"/>
+    <polygon points="196.94,361.4 135.19,254.45 135.19,114.95 172.78,136.65 172.77,207.95 172.77,304.05 210.36,325.75" fill="url(#inner-2)"/>
+
+    <!-- Outer interlocking bright ribbons -->
+    <polygon points="194.25,80.85 256.0,45.2 438.56,150.6 438.56,221.9 317.75,152.15 194.25,152.15" fill="url(#blade-0)"/>
+    <polygon points="438.56,290.1 438.56,361.4 256.0,466.8 194.25,431.15 315.06,361.4 376.81,254.45" fill="url(#blade-1)"/>
+    <polygon points="135.19,397.05 73.44,361.4 73.44,150.6 135.19,114.95 135.19,254.45 196.94,361.4" fill="url(#blade-2)"/>
   </g>
-  <!-- Labyrinth -->
-  <g fill="none" stroke="#67e8f9" stroke-width="11" stroke-linecap="round">
-    <circle cx="256" cy="256" r="104"/>
-    <path d="M256 180a76 76 0 1 1-76 76"/>
-    <path d="M332 256a76 76 0 0 1-76 76"/>
-    <path d="M256 208a48 48 0 1 0 48 48"/>
+
+  <!-- Subtle crisp specular edge highlight on outer hex ribs -->
+  <g fill="none" stroke="#ecfccb" stroke-opacity="0.32" stroke-width="2" stroke-linejoin="round">
+    <polyline points="194.25,80.85 256.0,45.2 438.56,150.6"/>
+    <polyline points="438.56,290.1 438.56,361.4 256.0,466.8"/>
+    <polyline points="135.19,397.05 73.44,361.4 73.44,150.6"/>
   </g>
-  <g fill="none" stroke="#fb923c" stroke-width="11" stroke-linecap="round">
-    <path d="M176 196a104 104 0 0 1 34-34"/>
-    <path d="M336 316a104 104 0 0 1-34 34"/>
+
+  <!-- Targeting / containment reticle ticks inside the chamber -->
+  <g stroke="#34d399" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round" fill="none">
+    <path d="M 218 228 L 218 216 L 230 216"/>
+    <path d="M 294 228 L 294 216 L 282 216"/>
+    <path d="M 218 284 L 218 296 L 230 296"/>
+    <path d="M 294 284 L 294 296 L 282 296"/>
   </g>
-  <!-- Trapped robot agent -->
-  <g>
-    <line x1="232" y1="216" x2="224" y2="196" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
-    <line x1="280" y1="216" x2="288" y2="196" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="224" cy="194" r="9" fill="#fb923c"/>
-    <circle cx="288" cy="194" r="9" fill="#fb923c"/>
-    <rect x="204" y="214" width="104" height="84" rx="34" fill="#e2e8f0"/>
-    <rect x="218" y="228" width="76" height="56" rx="24" fill="#0b1026"/>
-    <circle cx="240" cy="252" r="8" fill="#22d3ee"/>
-    <circle cx="272" cy="252" r="8" fill="#22d3ee"/>
-    <path d="M244 268q12 10 24 0" fill="none" stroke="#22d3ee" stroke-width="6" stroke-linecap="round"/>
-    <rect x="192" y="242" width="14" height="30" rx="7" fill="#fb923c"/>
-    <rect x="306" y="242" width="14" height="30" rx="7" fill="#fb923c"/>
-  </g>
+
+  <!-- Trapped AI Agent Spark (4-point star) -->
+  <path d="M 256 196 C 262 232 280 250 316 256 C 280 262 262 280 256 316 C 250 280 232 262 196 256 C 232 250 250 232 256 196 Z" fill="url(#spark-grad)"/>
+  <path d="M 256 232 C 259 246 266 253 280 256 C 266 259 259 266 256 280 C 253 266 246 259 232 256 C 246 253 253 246 256 232 Z" fill="#fff1f2" fill-opacity="0.92"/>
 </svg>
